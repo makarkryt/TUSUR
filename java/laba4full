@@ -1,0 +1,189 @@
+import java.util.Scanner;
+
+public class App {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        
+        // Создаем объект нашего нового класса
+        MyFileReader fr = new MyFileReader("sonnets.txt");
+        System.out.println("Загружено сонетов: " + fr.getCount());
+        
+        System.out.println("Выберите режим: 1 - Сервер, 2 - Клиент");
+        int choice = sc.nextInt();
+        
+        Network net = new Network(5000);
+        
+        if (choice == 1) {
+            net.startServer(fr);
+        } else {
+            System.out.println("\n--- Полученный сонет ---\n" + net.getClientMessage());
+        }
+    }
+}
+
+
+
+import java.io.*;
+import java.util.*;
+
+public class MyFileReader {
+    private List<Sonnet> sonnets;
+    private Random rand;
+
+    public MyFileReader() { 
+        this.sonnets = new ArrayList<>(); 
+        this.rand = new Random(); 
+    }
+    
+    public MyFileReader(String path) { 
+        this(); 
+        load(path); 
+    }
+    
+    public MyFileReader(MyFileReader other) { 
+        this.sonnets = new ArrayList<>(other.sonnets); 
+        this.rand = new Random(); 
+    }
+
+    public void load(String path) {
+        // ВАЖНО: Используем полное имя java.io.FileReader, чтобы избежать конфликта
+        try (BufferedReader br = new BufferedReader(new java.io.FileReader(path))) {
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) {
+                if (line.trim().isEmpty()) {
+                    if (sb.length() > 0) {
+                        sonnets.add(new Sonnet(sb.toString()));
+                        sb.setLength(0);
+                    }
+                } else {
+                    sb.append(line).append("\n");
+                }
+            }
+            if (sb.length() > 0) sonnets.add(new Sonnet(sb.toString()));
+        } catch (IOException e) { 
+            System.err.println("Ошибка чтения: " + e.getMessage()); 
+        }
+    }
+
+    public Sonnet getRandom() {
+        if (sonnets.isEmpty()) return new Sonnet("Сонеты не найдены.");
+        return new Sonnet(sonnets.get(rand.nextInt(sonnets.size())));
+    }
+    
+    public int getCount() { return sonnets.size(); }
+}
+
+
+import java.io.*;
+import java.net.*;
+
+public class Network {
+    private int port;
+
+    public Network() { this(5000); }
+    public Network(int port) { this.port = port; }
+    public Network(Network other) { this.port = other.port; }
+
+
+    public void startServer(MyFileReader reader) {
+        try (ServerSocket ss = new ServerSocket(port)) {
+            System.out.println("Сервер запущен на порту " + port);
+            while (true) {
+                Socket s = ss.accept();
+                PrintWriter out = new PrintWriter(s.getOutputStream(), true);
+                // Метод getRandom() теперь доступен, так как reader имеет правильный тип
+                out.println(reader.getRandom().getText());
+                s.close();
+            }
+        } catch (IOException e) { e.printStackTrace(); }
+    }
+
+    public String getClientMessage() {
+        StringBuilder res = new StringBuilder();
+        try (Socket s = new Socket("localhost", port);
+             BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream()))) {
+            String line;
+            while ((line = in.readLine()) != null) res.append(line).append("\n");
+        } catch (IOException e) { return "Ошибка: " + e.getMessage(); }
+        return res.toString();
+    }
+    
+    public int getPort() { return port; }
+    public void setPort(int port) { this.port = port; }
+}
+
+
+
+
+
+public class Sonnet {
+    private String text;
+
+    // Конструктор 1: Пустой
+    public Sonnet() {
+        this.text = "";
+    }
+
+    // Конструктор 2: С параметром
+    public Sonnet(String text) {
+        this.text = text;
+    }
+
+    // Конструктор 3: Копирующий
+    public Sonnet(Sonnet other) {
+        if (other != null) {
+            this.text = other.text;
+        } else {
+            this.text = "";
+        }
+    }
+
+    // Геттер
+    public String getText() {
+        return text;
+    }
+
+    // Сеттер
+    public void setText(String text) {
+        this.text = text;
+    }
+    
+    @Override
+    public String toString() {
+        return text;
+    }
+}
+
+
+
+
+When forty winters shall besiege thy brow,
+And dig deep trenches in thy beauty's field,
+Thy youth's proud livery so gazed on now,
+Will be a totter'd weed of small worth held:
+Then being asked, where all thy beauty lies,
+Where all the treasure of thy lusty days;
+To say, within thine own deep sunken eyes,
+Were an all-eating shame, and thriftless praise.
+How much more praise deserv'd thy beauty's use,
+If thou couldst answer 'This fair child of mine
+Shall sum my count, and make my old excuse,'
+Proving his beauty by succession thine!
+This were to be new made when thou art old,
+And see thy blood warm when thou feel'st it cold.
+
+Let me not to the marriage of true minds
+Admit impediments. Love is not love
+Which alters when it alteration finds,
+Or bends with the remover to remove:
+O no! it is an ever-fixed mark
+That looks on tempests and is never shaken;
+It is the star to every wandering bark,
+Whose worth's unknown, although his height be taken.
+Love's not Time's fool, though rosy lips and cheeks
+Within his bending sickle's compass come:
+Love alters not with his brief hours and weeks,
+But bears it out even to the edge of doom.
+If this be error and upon me proved,
+I never writ, nor no man ever loved.
